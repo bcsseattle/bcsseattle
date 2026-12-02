@@ -39,7 +39,7 @@ export function currentPlan(userId: string | null | undefined, subscriptions: Pl
 /**
  * "USD 15.00 / month", "USD 30.00 / 6 months", "USD 20.00" (one-time): the
  * price times the subscription's quantity (Checkout sets it to the family
- * size, 1 to 5), which is what the member pays.
+ * size, 1 to 3), which is what the member pays.
  */
 export function priceLabel(
   price: Pick<Tables<'prices'>, 'unit_amount' | 'interval' | 'interval_count'> | null | undefined,
