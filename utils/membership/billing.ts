@@ -1,5 +1,17 @@
 import type { Price } from '@/types';
 
+/**
+ * A family pays per person up to this many people: USD 10 a month each, so
+ * USD 30 a month at most, however large the family.
+ */
+export const MAX_BILLED_FAMILY_MEMBERS = 3;
+
+/** The subscription quantity for a family; a missing or zero size counts as 1 (BUG-044). */
+export function billedFamilySize(totalMembersInFamily: unknown): number {
+  const size = Math.floor(Number(totalMembersInFamily)) || 1;
+  return Math.min(Math.max(size, 1), MAX_BILLED_FAMILY_MEMBERS);
+}
+
 export const MONTHLY_BILLING_NOTE =
   'Billed on the 18th of each month. Your first payment is prorated for the time until the next billing date.';
 

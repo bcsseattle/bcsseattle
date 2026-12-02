@@ -51,7 +51,7 @@ const monthly: Price = {
   type: 'recurring',
   interval: 'month',
   interval_count: 1,
-  unit_amount: 500,
+  unit_amount: 1000,
   currency: 'usd',
   trial_period_days: 0,
   metadata: { type: 'contribution' }
@@ -144,6 +144,19 @@ describe('Stripe Checkout billing parameters', () => {
         }
       })
     );
+  });
+
+  test.each([
+    [1, 1],
+    [3, 3],
+    [5, 3],
+    [0, 1]
+  ])('a family of %i is billed for %i', async (size, quantity) => {
+    mockMember.totalMembersInFamily = size;
+    await checkoutWithStripe(monthly);
+    expect(mockCheckout.mock.calls[0][0].line_items).toEqual([
+      { price: 'price_monthly', quantity }
+    ]);
   });
 
   test('after the 18th the partial period ends on next month’s 18th', async () => {
