@@ -65,7 +65,7 @@ export default async function Members() {
         <StatTile
           label="Contributing members"
           value={totalFamilyMembers}
-          note="This includes all members who are paying either USD 5/month or USD 60/year."
+          note="This includes all members who are paying USD 10/month or USD 120/year per person, up to USD 30/month for a family."
         />
       </div>
       <MemberList
