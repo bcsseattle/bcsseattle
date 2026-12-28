@@ -275,8 +275,12 @@ VALUES
         '2025-06-17 18:44:55.80366+00',
         '2025-06-17 18:44:55.80366+00',
         null,
-        'nominations_open'
+        'scheduled'
     );
+
+-- Completed in a second step: the insert adds the default ballot positions,
+-- which a locked or finished election refuses.
+UPDATE public.elections SET status = 'completed' WHERE id = '27dfac0d-b491-40c4-a0bd-87f62a2cce28';
 
 -- INSERT INTO "auth"."users" ("instance_id", "id", "aud", "role", "email", "encrypted_password", "email_confirmed_at", "invited_at", "confirmation_token", "confirmation_sent_at", "recovery_token", "recovery_sent_at", "email_change_token_new", "email_change", "email_change_sent_at", "last_sign_in_at", "raw_app_meta_data", "raw_user_meta_data", "is_super_admin", "created_at", "updated_at", "phone", "phone_confirmed_at", "phone_change", "phone_change_token", "phone_change_sent_at", "confirmed_at", "email_change_token_current", "email_change_confirm_status", "banned_until", "reauthentication_token", "reauthentication_sent_at", "is_sso_user", "deleted_at", "is_anonymous") VALUES ('00000000-0000-0000-0000-000000000000', '460454b3-f200-44c2-94bb-33a99fb0c72d', 'authenticated', 'authenticated', 'info@bcsseattle.org', '$2a$10$.2MeUFPInsE7v4Bahs5zS.aK/iLz5tfeTLNFxRpNZmTI8vrGxs8Ia', '2025-06-19 21:27:32.521315+00', null, '', null, '', null, '', '', null, '2025-06-19 21:27:32.525265+00', '{"provider": "email", "providers": ["email"]}', '{"sub": "460454b3-f200-44c2-94bb-33a99fb0c72d", "email": "info@bcsseattle.org", "email_verified": true, "phone_verified": false}', null, '2025-06-19 21:27:32.514961+00', '2025-06-19 21:27:32.526313+00', null, null, '', '', null, '2025-06-19 21:27:32.521315+00', '', '0', null, '', null, 'false', null, 'false');
 -- INSERT INTO "public"."users" ("id", "full_name", "avatar_url", "billing_address", "payment_method") VALUES ('460454b3-f200-44c2-94bb-33a99fb0c72d', null, null, null, null);
