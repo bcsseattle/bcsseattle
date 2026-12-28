@@ -181,13 +181,12 @@ Essentially none of it is implemented yet:
 
 - **CI and lint.** No CI (`.github/` doesn't exist). No ESLint config, so `next lint` doesn't run.
 - **Tests.** A Playwright + Cucumber BDD suite now lives in `e2e/` (132 scenarios: 85 gating, 47 known-bug reproductions) and runs in GitHub Actions; see [E2E_REPORT.md](E2E_REPORT.md). The three Jest files for voting still don't run (BUG-068).
-- **Environment variables.** `.env.example` lists 3 variables, but the code reads about 28.
 - **Database types.** `types_db.ts` is out of date with the migrations.
 - **Migrations.** Need squashing or rebaselining against production (BUG-027).
 - **Hardening.** No security headers (CSP, HSTS), no rate limiting or CAPTCHA on public forms, no error monitoring (only `console.error`).
 - **Duplicates.** Two email stacks (Resend and Gmail SMTP), two date libraries, two toast systems.
 - **Unused dependencies.** `add`, `breadcrumb`, `react-merge-refs`, `uuid`. `@snaplet/seed`'s vendor has shut down.
-- **Template leftovers.** `README.md` is the Vercel subscription starter's. Unused starter files: `public/demo.png`, `og.png`, `architecture_diagram.svg`, `vercel-deploy.png`, the vendor SVGs, `schema.sql`, `fixtures/stripe-fixtures.json`, `tailwind.config.js-text`. Empty `utils/plaid/`, `utils/wf/` and `cemetry/` folders.
+- **Template leftovers.** Unused starter files: `public/demo.png`, `og.png`, `architecture_diagram.svg`, `vercel-deploy.png`, the vendor SVGs, `schema.sql`, `fixtures/stripe-fixtures.json`, `tailwind.config.js-text`. Empty `utils/plaid/`, `utils/wf/` and `cemetry/` folders.
 - **Stray files.** 12 loose `.sql` files at the repo root. `components/ui/ctonact-form.tsx` (typo in the name). `app/elections/[id]/candidate/clean-page.tsx`. `utils/stripe/main.py` (a one-off script with a hard-coded subscription ID).
 
 ---

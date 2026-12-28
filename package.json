@@ -139,6 +139,11 @@
     "typescript": "^5.7.2"
   },
   "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "sharp",
+      "supabase"
+    ],
     "overrides": {
       "lucide-react>react": "18.2.0",
       "lucide-react>react-dom": "18.2.0",
