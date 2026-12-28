@@ -1,276 +1,314 @@
-# Next.js Subscription Payments Starter
-# BCS
+# BCS Seattle website
 
-The all-in-one starter kit for high-performance SaaS applications.
+The website and member portal of Baloch Community Services of Seattle ([bcsseattle.org](https://www.bcsseattle.org)): public pages, membership, contributions and donations, fundraisers, and member elections.
 
-## Features
+This guide takes you from an empty Mac to the site running on your own computer, with its own local database. You don't need access to any production system, and nothing you do locally can affect the real site.
 
-- Secure user management and authentication with [Supabase](https://supabase.io/docs/guides/auth)
-- Powerful data access & management tooling on top of PostgreSQL with [Supabase](https://supabase.io/docs/guides/database)
-- Integration with [Stripe Checkout](https://stripe.com/docs/payments/checkout) and the [Stripe customer portal](https://stripe.com/docs/billing/subscriptions/customer-portal)
-- Automatic syncing of pricing plans and subscription statuses via [Stripe webhooks](https://stripe.com/docs/webhooks)
+**Using an AI coding tool?** Ask it to follow [docs/local-setup-spec.md](docs/local-setup-spec.md).
 
-## Demo
+## Contents
 
-- https://subscription-payments.vercel.app/
+- [How it fits together](#how-it-fits-together)
+- [Set up the site locally](#set-up-the-site-locally)
+- [Everyday use](#everyday-use)
+- [Payments with Stripe (optional)](#payments-with-stripe-optional)
+- [Changing the database](#changing-the-database)
+- [Tests and checks](#tests-and-checks)
+- [Troubleshooting](#troubleshooting)
+- [Project layout](#project-layout)
+- [Contributing and deployment](#contributing-and-deployment)
 
-[![Screenshot of demo](./public/demo.png)](https://subscription-payments.vercel.app/)
+## How it fits together
 
-## Architecture
+| Piece | What it does | On your computer |
+|---|---|---|
+| [Next.js](https://nextjs.org) | The website itself (React and TypeScript) | `pnpm dev`, at http://localhost:3000 |
+| [Supabase](https://supabase.com) | Database (Postgres), sign-in, and file storage | A set of Docker containers |
+| [OrbStack](https://orbstack.dev) | Runs those Docker containers on a Mac | A Mac app. It replaces Docker Desktop |
+| [Stripe](https://stripe.com) | Payments | Optional; test mode only |
+| Mailpit | Catches the email the local site sends | http://127.0.0.1:54324 (comes with Supabase) |
 
-![Architecture diagram](./public/architecture_diagram.svg)
+## Set up the site locally
 
-## Step-by-step setup
+Allow about 30 minutes, mostly downloads. You need about 10 GB of free disk space, because the Supabase containers alone take about 6 GB.
 
-When deploying this template, the sequence of steps is important. Follow the steps below in order to get up and running.
+Type the commands into the **Terminal** app, one block at a time. Wait for each to finish before you run the next.
 
-### Initiate Deployment
+### 1. Install the tools
 
-#### Vercel Deploy Button
+**Homebrew** installs the other tools. If `brew --version` prints a version, you already have it. If not, follow the instructions at [brew.sh](https://brew.sh).
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fnextjs-subscription-payments&env=NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,STRIPE_SECRET_KEY&envDescription=Enter%20your%20Stripe%20API%20keys.&envLink=https%3A%2F%2Fdashboard.stripe.com%2Fapikeys&project-name=nextjs-subscription-payments&repository-name=nextjs-subscription-payments&integration-ids=oac_VqOgBHqhEoFTPzGkPd7L0iH6&external-id=https%3A%2F%2Fgithub.com%2Fvercel%2Fnextjs-subscription-payments%2Ftree%2Fmain)
+**Git and OrbStack:**
 
-The Vercel Deployment will create a new repository with this template on your GitHub account and guide you through a new Supabase project creation. The [Supabase Vercel Deploy Integration](https://vercel.com/integrations/supabase) will set up the necessary Supabase environment variables and run the [SQL migrations](./supabase/migrations/20230530034630_init.sql) to set up the Database schema on your account. You can inspect the created tables in your project's [Table editor](https://app.supabase.com/project/_/editor).
+```bash
+brew install git
+brew install orbstack
+```
 
-Should the automatic setup fail, please [create a Supabase account](https://app.supabase.com/projects), and a new project if needed. In your project, navigate to the [SQL editor](https://app.supabase.com/project/_/sql) and select the "Stripe Subscriptions" starter template from the Quick start section.
+**Node.js 24.** The project needs version 24. The simplest way to get an exact version is [nvm](https://github.com/nvm-sh/nvm#installing-and-updating). Install it from that page, open a new Terminal window, then run:
 
-### Configure Auth
+```bash
+nvm install 24
+nvm use 24
+```
 
-Follow [this guide](https://supabase.com/docs/guides/auth/social-login/auth-github) to set up an OAuth app with GitHub and configure Supabase to use it as an auth provider.
+**pnpm 10**, which installs the project's packages:
 
-In your Supabase project, navigate to [auth > URL configuration](https://app.supabase.com/project/_/auth/url-configuration) and set your main production URL (e.g. https://your-deployment-url.vercel.app) as the site url.
+```bash
+npm install -g pnpm@10
+```
 
-Next, in your Vercel deployment settings, add a new **Production** environment variable called `NEXT_PUBLIC_SITE_URL` and set it to the same URL. Make sure to deselect preview and development environments to make sure that preview branches and local development work correctly.
+> **Use pnpm 10, not the latest version.** pnpm 11 and later ignore settings this project relies on, and `pnpm install` fails.
 
-#### [Optional] - Set up redirect wildcards for deploy previews (not needed if you installed via the Deploy Button)
+You don't need to install the Supabase command-line tool. It comes with the project.
 
-If you've deployed this template via the "Deploy to Vercel" button above, you can skip this step. The Supabase Vercel Integration will have set redirect wildcards for you. You can check this by going to your Supabase [auth settings](https://app.supabase.com/project/_/auth/url-configuration) and you should see a list of redirects under "Redirect URLs".
+### 2. Start OrbStack
 
-Otherwise, for auth redirects (email confirmations, magic links, OAuth providers) to work correctly in deploy previews, navigate to the [auth settings](https://app.supabase.com/project/_/auth/url-configuration) and add the following wildcard URL to "Redirect URLs": `https://*-username.vercel.app/**`. You can read more about redirect wildcard patterns in the [docs](https://supabase.com/docs/guides/auth#redirect-urls-and-wildcards).
+```bash
+open -a OrbStack
+```
 
-If you've deployed this template via the "Deploy to Vercel" button above, you can skip this step. The Supabase Vercel Integration will have run database migrations for you. You can check this by going to [the Table Editor for your Supabase project](https://supabase.com/dashboard/project/_/editor), and confirming there are tables with seed data.
+The first time, OrbStack asks a few questions. Choose **Docker**, and accept the defaults for the rest. Leave it running whenever you work on the site.
 
-Otherwise, navigate to the [SQL Editor](https://supabase.com/dashboard/project/_/sql/new), paste the contents of [the Supabase `schema.sql` file](./schema.sql), and click RUN to initialize the database.
+Check that Docker works:
 
-#### [Maybe Optional] - Set up Supabase environment variables (not needed if you installed via the Deploy Button)
+```bash
+docker context use orbstack
+docker info
+```
 
-If you've deployed this template via the "Deploy to Vercel" button above, you can skip this step. The Supabase Vercel Integration will have set your environment variables for you. You can check this by going to your Vercel project settings, and clicking on 'Environment variables', there will be a list of environment variables with the Supabase icon displayed next to them.
+If `docker info` prints a long list with no error at the end, it's ready.
 
-Otherwise navigate to the [API settings](https://app.supabase.com/project/_/settings/api) and paste them into the Vercel deployment interface. Copy project API keys and paste into the `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` fields, and copy the project URL and paste to Vercel as `NEXT_PUBLIC_SUPABASE_URL`.
+> **Already have Docker Desktop?** You can keep both. `docker context use orbstack` switches to OrbStack, and `docker context use desktop-linux` switches back.
+>
+> **On Windows or Linux?** OrbStack is Mac-only. Use [Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker Engine and skip the OrbStack commands. On Windows, work inside WSL 2. This guide has only been tested on a Mac.
 
-Congrats, this completes the Supabase setup, almost there!
+### 3. Download the code
 
-### Configure Stripe
+```bash
+git clone https://github.com/bcsseattle/bcsseattle.git
+cd bcsseattle
+git checkout develop
+```
 
-Next, we'll need to configure [Stripe](https://stripe.com/) to handle test payments. If you don't already have a Stripe account, create one now.
+`develop` is the branch where new work goes. Run every command from here on inside this `bcsseattle` folder.
 
-For the following steps, make sure you have the ["Test Mode" toggle](https://stripe.com/docs/testing) switched on.
-
-#### Create a Webhook
-
-We need to create a webhook in the `Developers` section of Stripe. Pictured in the architecture diagram above, this webhook is the piece that connects Stripe to your Vercel Serverless Functions.
-
-1. Click the "Add Endpoint" button on the [test Endpoints page](https://dashboard.stripe.com/test/webhooks).
-1. Enter your production deployment URL followed by `/api/webhooks` for the endpoint URL. (e.g. `https://your-deployment-url.vercel.app/api/webhooks`)
-1. Click `Select events` under the `Select events to listen to` heading.
-1. Click `Select all events` in the `Select events to send` section.
-1. Copy `Signing secret` as we'll need that in the next step (e.g `whsec_xxx`) (/!\ be careful no to copy the webook id we_xxxx).
-1. In addition to the `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and the `STRIPE_SECRET_KEY` we've set earlier during deployment, we need to add the webhook secret as `STRIPE_WEBHOOK_SECRET` env var.
-
-#### Redeploy with new env vars
-
-For the newly set environment variables to take effect and everything to work together correctly, we need to redeploy our app in Vercel. In your Vercel Dashboard, navigate to deployments, click the overflow menu button and select "Redeploy" (do NOT enable the "Use existing Build Cache" option). Once Vercel has rebuilt and redeployed your app, you're ready to set up your products and prices.
-
-#### Create product and pricing information
-
-Your application's webhook listens for product updates on Stripe and automatically propagates them to your Supabase database. So with your webhook listener running, you can now create your product and pricing information in the [Stripe Dashboard](https://dashboard.stripe.com/test/products).
-
-Stripe Checkout currently supports pricing that bills a predefined amount at a specific interval. More complex plans (e.g., different pricing tiers or seats) are not yet supported.
-
-For example, you can create business models with different pricing tiers, e.g.:
-
-- Product 1: Hobby
-  - Price 1: 10 USD per month
-  - Price 2: 100 USD per year
-- Product 2: Freelancer
-  - Price 1: 20 USD per month
-  - Price 2: 200 USD per year
-
-Optionally, to speed up the setup, we have added a [fixtures file](fixtures/stripe-fixtures.json) to bootstrap test product and pricing data in your Stripe account. The [Stripe CLI](https://stripe.com/docs/stripe-cli#install) `fixtures` command executes a series of API requests defined in this JSON file. Simply run `stripe fixtures fixtures/stripe-fixtures.json`.
-
-**Important:** Make sure that you've configured your Stripe webhook correctly and redeployed with all needed environment variables.
-
-#### Configure the Stripe customer portal
-
-1. Set your custom branding in the [settings](https://dashboard.stripe.com/settings/branding)
-1. Configure the Customer Portal [settings](https://dashboard.stripe.com/test/settings/billing/portal)
-1. Toggle on "Allow customers to update their payment methods"
-1. Toggle on "Allow customers to update subscriptions"
-1. Toggle on "Allow customers to cancel subscriptions"
-1. Add the products and prices that you want
-1. Set up the required business information and links
-
-### That's it
-
-I know, that was quite a lot to get through, but it's worth it. You're now ready to earn recurring revenue from your customers. 🥳
-
-## Develop locally
-
-If you haven't already done so, clone your Github repository to your local machine.
-
-### Install dependencies
-
-Ensure you have [pnpm](https://pnpm.io/installation) installed and run:
+### 4. Install the packages
 
 ```bash
 pnpm install
 ```
 
-Next, use the [Vercel CLI](https://vercel.com/docs/cli) to link your project:
+Warnings about "ignored build scripts" or peer dependencies are fine. To check that the Supabase tool was installed:
 
 ```bash
-pnpm dlx vercel login
-pnpm dlx vercel link
+pnpm exec supabase --version
 ```
 
-`pnpm dlx` runs a package from the registry, without installing it as a dependency. Alternatively, you can install these packages globally, and drop the `pnpm dlx` part.
+### 5. Start the database and create your settings file
 
-If you don't intend to use a local Supabase instance for development and testing, you can use the Vercel CLI to download the development env vars:
-
-```bash
-pnpm dlx vercel env pull .env.local
-```
-
-Running this command will create a new `.env.local` file in your project folder. For security purposes, you will need to set the `SUPABASE_SERVICE_ROLE_KEY` manually from your [Supabase dashboard](https://app.supabase.io/) (`Settings > API`). If you are not using a local Supabase instance, you should also change the `--local` flag to `--remote` in the `supabase:generate-types` script in `package.json`.
-
-### Local development with Supabase
-
-**Quick start** (Docker running, `.env.local` pointing at `http://127.0.0.1:54321` with Stripe **test** keys):
-
-```bash
-pnpm supabase:start   # API 54321, Studio http://127.0.0.1:54323, Mailpit (auth emails) http://127.0.0.1:54324
-pnpm supabase:reset   # rebuild from supabase/migrations + seed.sql (wipes local data)
-pnpm stripe:listen    # forwards test-mode webhooks to localhost:3000/api/webhooks
-pnpm dev              # http://localhost:3000
-```
-
-- `pnpm stripe:listen` uses the Stripe CLI's default profile; it must be the BCS Seattle account (`stripe login`). Its signing secret (`stripe listen --print-secret`) is the `STRIPE_WEBHOOK_SECRET` in `.env.local`.
-- The seed loads the real test-mode products and prices, the organization, programs and election positions. With `stripe:listen` running, product and price changes made in the Stripe test dashboard sync in automatically.
-- To get an admin: sign up at `/signin/signup`, then in Studio set `public.users.is_admin = true` for that user (and approve their `members` row for member-only pages).
-- `supabase/migrations` starts from a baseline dump of production (2026-11-08); the older migrations are in `supabase/migrations_archive/` for reference.
-- `pnpm dev` and the E2E build (`pnpm e2e:build`) both write `.next/`, so don't run the E2E server at the same time.
-
-
-It's highly recommended to use a local Supabase instance for development and testing. We have provided a set of custom commands for this in `package.json`.
-
-First, you will need to install [Docker](https://www.docker.com/get-started/). You should also copy or rename:
-
-- `.env.local.example` -> `.env.local`
-- `.env.example` -> `.env`
-
-Next, run the following command to start a local Supabase instance and run the migrations to set up the database schema:
+Start Supabase:
 
 ```bash
 pnpm supabase:start
 ```
 
-The terminal output will provide you with URLs to access the different services within the Supabase stack. The Supabase Studio is where you can make changes to your local database instance.
+The first run downloads the containers, so it can take several minutes. It then creates the tables and adds starter data. It's done when you see `Started supabase local development setup.` and a list of addresses and keys.
 
-Copy the value for the `service_role_key` and paste it as the value for the `SUPABASE_SERVICE_ROLE_KEY` in your `.env.local` file.
-
-You can print out these URLs at any time with the following command:
+Next, create your settings file, `.env.local`:
 
 ```bash
-pnpm supabase:status
+cp .env.example .env.local
 ```
 
-To link your local Supabase instance to your project, run the following command, navigate to the Supabase project you created above, and enter your database password.
+Then add the address and keys of your local database to it. Copy this whole block:
 
 ```bash
-pnpm supabase:link
+pnpm exec supabase status -o env \
+  --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
+  --override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_ANON_KEY \
+  --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+  | grep -E '^(NEXT_PUBLIC_SUPABASE_|SUPABASE_SERVICE_ROLE_KEY)' >> .env.local
 ```
 
-If you need to reset your database password, head over to [your database settings](https://supabase.com/dashboard/project/_/settings/database) and click "Reset database password", and this time copy it across to a password manager! 😄
-
-🚧 Warning: This links our Local Development instance to the project we are using for `production`. Currently, it only has test records, but once it has customer data, we recommend using [Branching](https://supabase.com/docs/guides/platform/branching) or manually creating a separate `preview` or `staging` environment, to ensure your customer's data is not used locally, and schema changes/migrations can be thoroughly tested before shipping to `production`.
-
-Once you've linked your project, you can pull down any schema changes you made in your remote database with:
+Check that it worked. This should print `3`:
 
 ```bash
-pnpm supabase:pull
+grep -cE '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)=' .env.local
 ```
 
-You can seed your local database with any data you added in your remote database with:
+Git ignores `.env.local`, so it stays on your computer. The other values already work as they are, and comments in the file explain each one.
 
-```bash
-pnpm supabase:generate-seed
-pnpm supabase:reset
-```
-
-🚧 Warning: this is seeding data from the `production` database. Currently, this only contains test data, but we recommend using [Branching](https://supabase.com/docs/guides/platform/branching) or manually setting up a `preview` or `staging` environment once this contains real customer data.
-
-You can make changes to the database schema in your local Supabase Studio and run the following command to generate TypeScript types to match your schema:
-
-```bash
-pnpm supabase:generate-types
-```
-
-You can also automatically generate a migration file with all the changes you've made to your local database schema with the following command:
-
-```bash
-pnpm supabase:generate-migration
-```
-
-And push those changes to your remote database with:
-
-```bash
-pnpm supabase:push
-```
-
-Remember to test your changes thoroughly in your `local` and `staging` or `preview` environments before deploying them to `production`!
-
-### Use the Stripe CLI to test webhooks
-
-Use the [Stripe CLI](https://stripe.com/docs/stripe-cli) to [login to your Stripe account](https://stripe.com/docs/stripe-cli#login-account):
-
-```bash
-pnpm stripe:login
-```
-
-This will print a URL to navigate to in your browser and provide access to your Stripe account.
-
-Next, start local webhook forwarding:
-
-```bash
-pnpm stripe:listen
-```
-
-Running this Stripe command will print a webhook secret (such as, `whsec_***`) to the console. Set `STRIPE_WEBHOOK_SECRET` to this value in your `.env.local` file. If you haven't already, you should also set `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and `STRIPE_SECRET_KEY` in your `.env.local` file using the **test mode**(!) keys from your Stripe dashboard.
-
-### Run the Next.js client
-
-In a separate terminal, run the following command to start the development server:
+### 6. Start the website
 
 ```bash
 pnpm dev
 ```
 
-Note that webhook forwarding and the development server must be running concurrently in two separate terminals for the application to work correctly.
+Open **http://localhost:3000**. You should see the BCS Seattle home page. The first visit to each page is slow because it's being built.
 
-Finally, navigate to [http://localhost:3000](http://localhost:3000) in your browser to see the application rendered.
+Leave this running, and use a second Terminal window for other commands. Press `Ctrl+C` to stop the site.
 
-## Going live
+### 7. Create an account and make it an admin
 
-### Archive testing products
+1. Go to http://localhost:3000/signin/signup and sign up with any email address, such as `dev@example.com`, and a password of at least 6 characters. You're signed in immediately, with no confirmation email.
+2. Open **Supabase Studio**, the database's admin page, at http://127.0.0.1:54323. Choose **SQL Editor** in the left menu.
+3. Paste this, change the email address on the first line if you used a different one, and click **Run**:
 
-Archive all test mode Stripe products before going live. Before creating your live mode products, make sure to follow the steps below to set up your live mode env vars and webhooks.
+```sql
+WITH me AS (SELECT id FROM auth.users WHERE email = 'dev@example.com'),
+     admin AS (UPDATE public.users SET is_admin = true WHERE id = (SELECT id FROM me))
+INSERT INTO public.members
+  (user_id, "fullName", phone, address, city, state, zip,
+   "membershipType", "totalMembersInFamily", terms, status, "isApproved")
+SELECT id, 'Local Admin', '206-555-0123', '1 Test Street', 'Seattle', 'WA', '98101',
+       'Individual', 1, true, 'active', true
+FROM me
+ON CONFLICT (user_id) DO UPDATE SET status = 'active', "isApproved" = true;
+```
 
-### Configure production environment variables
+This makes you both an admin and an approved member. Open http://localhost:3000/admin/members to check: you should see yourself in the list.
 
-To run the project in live mode and process payments with Stripe, switch Stripe from "test mode" to "production mode." Your Stripe API keys will be different in production mode, and you will have to create a separate production mode webhook. Copy these values and paste them into Vercel, replacing the test mode values.
+**That's it. The site is running.** Everything works except payments and the Community funds page, which need [Stripe test keys](#payments-with-stripe-optional).
 
-### Redeploy
+## Everyday use
 
-Afterward, you will need to rebuild your production deployment for the changes to take effect. Within your project Dashboard, navigate to the "Deployments" tab, select the most recent deployment, click the overflow menu button (next to the "Visit" button) and select "Redeploy" (do NOT enable the "Use existing Build Cache" option).
+**Start work:** open OrbStack, then run:
 
-To verify you are running in production mode, test checking out with the [Stripe test card](https://stripe.com/docs/testing). The test card should not work.
+```bash
+pnpm supabase:start
+pnpm dev
+```
+
+**Stop work:** press `Ctrl+C` in the `pnpm dev` window, then run `pnpm supabase:stop`. Your local data is kept.
+
+**After pulling new code:**
+
+```bash
+pnpm install
+pnpm exec supabase migration up   # applies new database changes and keeps your data
+```
+
+| Address | What's there |
+|---|---|
+| http://localhost:3000 | The website |
+| http://127.0.0.1:54323 | Supabase Studio: browse and edit the database |
+| http://127.0.0.1:54324 | Mailpit: sign-in codes, password resets and contact form messages |
+| http://127.0.0.1:54321 | Supabase API (used by the site) |
+| `postgresql://postgres:postgres@127.0.0.1:54322/postgres` | The database, for tools such as TablePlus or `psql` |
+
+| Command | What it does |
+|---|---|
+| `pnpm supabase:status` | Shows the local addresses and keys |
+| `pnpm supabase:reset` | **Deletes all local data**, including your account, and rebuilds the database. Repeat step 7 afterwards |
+| `pnpm email` | Previews the email templates |
+
+The local site doesn't send real email. Sign-in and contact form email goes to Mailpit, and the welcome email isn't sent at all because `.env.example` uses a dummy key.
+
+## Payments with Stripe (optional)
+
+You need this only to work on contributions, donations, fundraiser payments or the Community funds page.
+
+> **Use test keys only.** They start with `pk_test_` and `sk_test_`. Never put a live key in `.env.local`, and don't set `STRIPE_SECRET_KEY_LIVE` or `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY_LIVE`: the site uses them in preference to the test keys.
+
+The starter data contains the prices of the BCS Seattle Stripe account's test mode, so keys from another Stripe account won't work with them. Ask a maintainer for access to that account.
+
+1. Install the Stripe command-line tool and sign in to the **BCS Seattle** account:
+
+   ```bash
+   brew install stripe
+   pnpm stripe:login
+   ```
+
+2. In the Stripe Dashboard, switch to test mode and copy the two API keys into `.env.local`, replacing the placeholders:
+
+   ```bash
+   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...
+   STRIPE_SECRET_KEY=sk_test_...
+   ```
+
+3. Get your webhook secret, and put it in `.env.local` as `STRIPE_WEBHOOK_SECRET`:
+
+   ```bash
+   stripe listen --print-secret
+   ```
+
+4. Restart `pnpm dev`. In another Terminal window, run this and leave it running. It passes Stripe's events to your local site, which is how the site learns that a payment went through:
+
+   ```bash
+   pnpm stripe:listen
+   ```
+
+5. Pay with the test card `4242 4242 4242 4242`, any future expiry date and any CVC.
+
+Don't run `pnpm stripe:fixtures`. It creates sample products left over from the template this site started from.
+
+## Changing the database
+
+The database structure lives in [supabase/migrations/](supabase/migrations/). Each file is one change, applied in order. The starter data is in [supabase/seed.sql](supabase/seed.sql).
+
+1. Create a migration, then write your SQL in the file it creates:
+
+   ```bash
+   pnpm exec supabase migration new describe_your_change
+   ```
+
+2. Apply it with `pnpm exec supabase migration up`.
+3. Run `pnpm supabase:reset` to check that the whole database still builds from scratch, starter data included. This deletes your local data.
+4. Update the TypeScript types with `pnpm supabase:generate-types`, and commit [types_db.ts](types_db.ts) with your migration.
+
+Don't edit a migration that's already merged; add a new one. Files in `supabase/migrations_archive/` are old history and aren't used.
+
+> **Never run `pnpm supabase:link`, `supabase:push`, `supabase:pull` or `supabase:generate-seed` as part of local setup.** `link`, `push` and `pull` connect to the production project, and `generate-seed` overwrites the starter data. Only maintainers release database changes.
+
+## Tests and checks
+
+Run these before opening a pull request. They don't need the database or Stripe:
+
+```bash
+pnpm test                  # unit tests
+pnpm lint
+pnpm exec tsc --noEmit     # type check
+```
+
+The end-to-end tests drive the site in a real browser. They use a separate database on different ports and need Stripe test keys. See [e2e/README.md](e2e/README.md).
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| `Cannot connect to the Docker daemon` | OrbStack isn't running. Run `open -a OrbStack`, wait a few seconds, then `docker context use orbstack` |
+| `docker: command not found` | Open OrbStack once so it can install its commands, then open a new Terminal window |
+| `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`, or `The "pnpm" field in package.json is no longer read` | Your pnpm is too new. Run `npm install -g pnpm@10`, then `pnpm install`. Don't update the lockfile |
+| `supabase: command not found` | Run `pnpm rebuild supabase`. If that doesn't help, delete `node_modules` and run `pnpm install` with pnpm 10 |
+| `Unsupported engine` | Run `nvm use 24` |
+| `port is already allocated` for a port from 54320 to 54329 | Another Supabase project is running. Run `docker ps` to find it, then stop it from its own folder with `supabase stop` |
+| Port 3000 is in use | Run `pnpm dev -p 3001`, and set `NEXT_PUBLIC_SITE_URL=http://localhost:3001` in `.env.local` |
+| `supabaseUrl is required` | `.env.local` is missing the Supabase values. Repeat step 5 and restart `pnpm dev` |
+| `Invalid API Key provided: sk_test_…`, or "Something went wrong" on Community funds | Expected with the placeholder keys. See [Payments with Stripe](#payments-with-stripe-optional) |
+| Changes to `.env.local` have no effect | Restart `pnpm dev` |
+| You're signed out, or your account is gone, after `supabase:reset` | The reset deletes accounts. Repeat step 7 |
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| [app/(site)/](app/(site)/) | Public pages, sign-in and registration |
+| [app/(portal)/](app/(portal)/) | Member and admin pages |
+| [app/api/](app/api/) | Server endpoints: Stripe webhook, email, scheduled jobs, mobile app |
+| [components/](components/) | Shared interface components |
+| [utils/](utils/) | Supabase, Stripe, elections, membership and email code |
+| [supabase/](supabase/) | Local database settings, migrations and starter data |
+| [apps/mobile/](apps/mobile/) | The iOS and Android app, which has [its own README](apps/mobile/README.md) |
+| [__tests__/](__tests__/), [e2e/](e2e/) | Unit tests and end-to-end tests |
+| [docs/](docs/) | Start with [PRD.md](docs/PRD.md) (what the site does), [BUGS.md](docs/BUGS.md) and [FEATURE_FLAGS.md](docs/FEATURE_FLAGS.md) |
+
+## Contributing and deployment
+
+Create a branch from `develop` and open your pull request against `develop`. Automated tests run on every pull request.
+
+The site is hosted on [Vercel](https://vercel.com), with its scheduled jobs defined in [vercel.json](vercel.json). Production settings live in Vercel's environment variables, never in this repository.
+
+## License
+
+[MIT](LICENSE)
